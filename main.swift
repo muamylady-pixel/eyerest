@@ -10,7 +10,7 @@
 //   2. 累计看屏到设定间隔后弹窗，提示休息（默认 20 分钟 / 休息 20 秒）；
 //   3. 菜单「设置…」可改：提醒间隔、休息秒数、每天时段、提醒周期
 //      （每天 / 工作日 / 周末 / 自定义周几组合）；
-//   4. 菜单「提示音」可换提示音（系统音效 / Glass 增强版 / 自定义音频），
+//   4. 菜单「提示音」可换提示音（系统音效 / 自定义音频），
 //      设置窗口内可调音量 0–100%；
 //   5. 配置保存在 UserDefaults，改完立即生效，重启 app 后仍在。
 // 调试：open -a ~/Applications/EyeRest.app --args --demo  → 启动 2 秒后弹一次
@@ -29,20 +29,10 @@ func soundsDirectory() -> String {
     return dir
 }
 
-// 增强版提示音：优先用本地已有的 GlassLoud.aiff，没有就退回系统 Glass
-func glassLoudPath() -> String {
-    let local = NSHomeDirectory() + "/.dsh/bin/eye-rest-app/GlassLoud.aiff"
-    if FileManager.default.fileExists(atPath: local) { return local }
-    // 若打包进 app bundle（GitHub 发行版），用 Bundle 内的资源
-    if let bundled = Bundle.main.path(forResource: "GlassLoud", ofType: "aiff") { return bundled }
-    return "/System/Library/Sounds/Glass.aiff"
-}
 
 // 按配置解析音效文件路径
 func soundPath(kind: String, name: String) -> String? {
     switch kind {
-    case "glassloud":
-        return glassLoudPath()
     case "system":
         let p = "/System/Library/Sounds/\(name).aiff"
         return FileManager.default.fileExists(atPath: p) ? p : nil
@@ -56,7 +46,10 @@ func soundPath(kind: String, name: String) -> String? {
 
 // 按当前配置生成音效对象
 func makeSound() -> NSSound? {
-    guard let p = soundPath(kind: Settings.soundKind, name: Settings.soundName) else { return nil }
+    // 只影响这一条提醒音的音量；不动系统音量。兜底到系统 Glass
+    let p = soundPath(kind: Settings.soundKind, name: Settings.soundName)
+        ?? "/System/Library/Sounds/Glass.aiff"
+    guard FileManager.default.fileExists(atPath: p) else { return nil }
     let s = NSSound(contentsOfFile: p, byReference: true)
     s?.volume = Float(Settings.soundVolume)
     return s
@@ -93,9 +86,9 @@ enum Settings {
             "workStartMinute": 8 * 60 + 30,   // 08:30
             "workEndMinute": 20 * 60,          // 20:00
             "activeDays": 127,                 // 每天：周日..周六 全选
-            "soundKind": "glassloud",
-            "soundName": "",
-            "soundVolume": 1.0
+            "soundKind": "system",
+            "soundName": "Glass",
+            "soundVolume": 0.5
         ])
     }
 
@@ -126,13 +119,21 @@ enum Settings {
     }
 
     static var soundKind: String {
-        get { d.string(forKey: "soundKind") ?? "glassloud" }
+        get { d.string(forKey: "soundKind") ?? "system" }
         set { d.set(newValue, forKey: "soundKind") }
     }
 
     static var soundName: String {
         get { d.string(forKey: "soundName") ?? "" }
         set { d.set(newValue, forKey: "soundName") }
+    }
+
+    /// 旧版本默认是 Glass 增强版，升级后统一回到系统 Glass
+    static func migrateLegacySound() {
+        if d.string(forKey: "soundKind") == "glassloud" || d.string(forKey: "soundKind") == nil {
+            d.set("system", forKey: "soundKind")
+            d.set("Glass", forKey: "soundName")
+        }
     }
 
     static var soundVolume: Double {
@@ -164,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.registerDefaults()
+        Settings.migrateLegacySound()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         appLog("启动：statusItem=\(statusItem != nil) button=\(statusItem?.button != nil)")
@@ -501,8 +503,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             m.addItem(i)
         }
 
-        addRow("Glass 增强版（+5dB）", kind: "glassloud", name: "")
-        m.addItem(.separator())
         for s in SYSTEM_SOUNDS {
             addRow("系统音效：\(s)", kind: "system", name: s)
         }
@@ -560,7 +560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func selectSound(_ sender: NSMenuItem) {
         guard let rep = sender.representedObject as? String else { return }
         let parts = rep.split(separator: "|", maxSplits: 1).map(String.init)
-        let kind = parts.first ?? "glassloud"
+        let kind = parts.first ?? "system"
         let name = parts.count > 1 ? parts[1] : ""
         if kind == "custom" && name.isEmpty {
             // 选「自定义音频…」但还没有文件 → 打开设置窗口让用户挑
@@ -632,6 +632,7 @@ final class SettingsWindowController: NSWindowController {
     private var dayButtons: [NSButton] = []
     private var soundPopup: NSPopUpButton!
     private var volumeSlider: NSSlider!
+    private var autoStartCheck: NSButton!
     private var volumeLabel: NSTextField!
     private var customItemTitle: String = "自定义音频文件…"
 
@@ -838,7 +839,13 @@ final class SettingsWindowController: NSWindowController {
         volumeBox.alignment = .centerY
         stack.addArrangedSubview(row("音量：", volumeBox))
 
-        // 8) 底部按钮
+        // 8) 开机启动
+        autoStartCheck = NSButton(checkboxWithTitle: "登录电脑后自动运行", target: nil, action: nil)
+        autoStartCheck.state = autoStartEnabled() ? .on : .off
+        autoStartCheck.font = NSFont.systemFont(ofSize: 13)
+        stack.addArrangedSubview(row("开机启动：", autoStartCheck))
+
+        // 9) 底部按钮
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         let cancelBtn = NSButton(title: "取消", target: self, action: #selector(cancel))
@@ -1003,13 +1010,6 @@ final class SettingsWindowController: NSWindowController {
 
     private func rebuildSoundPopup() {
         soundPopup.removeAllItems()
-        if Settings.soundKind == "glassloud" {
-            soundPopup.addItem(withTitle: "Glass 增强版（+5dB）")
-            soundPopup.lastItem?.representedObject = "glassloud|"
-        } else {
-            soundPopup.addItem(withTitle: "Glass 增强版（+5dB）")
-            soundPopup.lastItem?.representedObject = "glassloud|"
-        }
         for s in SYSTEM_SOUNDS {
             soundPopup.addItem(withTitle: "系统音效：\(s)")
             soundPopup.lastItem?.representedObject = "system|\(s)"
@@ -1077,13 +1077,57 @@ final class SettingsWindowController: NSWindowController {
         volumeLabel.stringValue = "\(Int(volumeSlider.doubleValue))%"
     }
 
+    // MARK: 开机启动（LaunchAgent）
+
+    private var autoStartPlist: String {
+        NSHomeDirectory() + "/Library/LaunchAgents/com.eyerest.reminder.plist"
+    }
+
+    private func autoStartEnabled() -> Bool {
+        FileManager.default.fileExists(atPath: autoStartPlist)
+    }
+
+    private func setAutoStart(_ on: Bool) {
+        let path = autoStartPlist
+        if on {
+            let exe = Bundle.main.executablePath ?? CommandLine.arguments[0]
+            let plist = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+              <key>Label</key>
+              <string>com.eyerest.reminder</string>
+              <key>ProgramArguments</key>
+              <array>
+                <string>\(exe)</string>
+              </array>
+              <key>RunAtLoad</key>
+              <true/>
+            </dict>
+            </plist>
+            """
+            let dir = NSHomeDirectory() + "/Library/LaunchAgents"
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            do {
+                try plist.write(toFile: path, atomically: true, encoding: .utf8)
+                appLog("已开启开机自动启动")
+            } catch {
+                appLog("写入开机启动失败：\(error)")
+            }
+        } else {
+            try? FileManager.default.removeItem(atPath: path)
+            appLog("已关闭开机自动启动")
+        }
+    }
+
     @objc private func previewSound() {
         // 用当前界面上的选择试听，不写配置
         var kind = Settings.soundKind
         var name = Settings.soundName
         if let rep = soundPopup.selectedItem?.representedObject as? String {
             let parts = rep.split(separator: "|", maxSplits: 1).map(String.init)
-            kind = parts.first ?? "glassloud"
+            kind = parts.first ?? "system"
             name = parts.count > 1 ? parts[1] : ""
         }
         guard let p = soundPath(kind: kind, name: name),
@@ -1150,10 +1194,11 @@ final class SettingsWindowController: NSWindowController {
 
         if let rep = soundPopup.selectedItem?.representedObject as? String {
             let parts = rep.split(separator: "|", maxSplits: 1).map(String.init)
-            Settings.soundKind = parts.first ?? "glassloud"
+            Settings.soundKind = parts.first ?? "system"
             Settings.soundName = parts.count > 1 ? parts[1] : ""
         }
         Settings.soundVolume = volumeSlider.doubleValue / 100.0
+        setAutoStart(autoStartCheck.state == .on)
 
         onApply?()
         window?.close()
