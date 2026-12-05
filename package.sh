@@ -14,11 +14,13 @@ fi
 DIST="dist"
 rm -rf "$DIST"
 mkdir -p "$DIST"
-cp -R "$APP" "$DIST/EyeRest.app"
+ditto --norsrc --noextattr "$APP" "$DIST/EyeRest.app"
+xattr -cr "$DIST/EyeRest.app" 2>/dev/null || true
 ditto -c -k --sequesterRsrc --keepParent "$DIST/EyeRest.app" "$DIST/EyeRest-$VERSION.zip"
 PKGROOT=$(mktemp -d)
 mkdir -p "$PKGROOT/Applications"
-cp -R "$APP" "$PKGROOT/Applications/"
+ditto --norsrc --noextattr "$APP" "$PKGROOT/Applications/EyeRest.app"
+xattr -cr "$PKGROOT/Applications/EyeRest.app" 2>/dev/null || true
 pkgbuild --root "$PKGROOT" --identifier com.eyerest.reminder --version "$VERSION" --install-location / "$DIST/EyeRest-$VERSION.pkg" >/dev/null
 rm -rf "$PKGROOT"
 echo "✅ 已生成：$DIST/EyeRest-$VERSION.zip"

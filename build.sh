@@ -15,6 +15,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "==> 复制 Info.plist 与资源"
 cp Info.plist "$APP/Contents/Info.plist"
+if [ -f assets/EyeRest.icns ]; then
+  rm -f "$APP/Contents/Resources/EyeRest.icns"
+  cp assets/EyeRest.icns "$APP/Contents/Resources/"
+fi
 rm -f "$APP/Contents/Resources/GlassLoud.aiff"   # 1.2 起移除增强版音效
 for f in assets/*.jpg; do
   [ -f "$f" ] && { rm -f "$APP/Contents/Resources/$(basename "$f")"; cp "$f" "$APP/Contents/Resources/"; }
