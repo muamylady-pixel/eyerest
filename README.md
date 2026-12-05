@@ -24,24 +24,27 @@
 | 自定义休息时长 | 5–120 秒，默认 20 秒 |
 | 每天时段 | 只在设定时间内计时（默认 08:30–20:00），其余时间安静不打扰，支持跨午夜 |
 | 按周几提醒 | 每天 / 工作日 / 周末 / 自定义周几组合 |
-| 多提示音 | 14 种系统音效、Glass 增强版（比系统 Glass 响 5dB）、自定义音频（aiff / wav / mp3 / m4a） |
-| 音量调节 | 0–100% |
+| 多提示音 | 14 种系统音效、自定义音频（aiff / wav / mp3 / m4a） |
+| 音量调节 | 0–100%，默认 50% |
 | 不打扰 | 锁屏、屏幕休眠、手动暂停时不计时 |
 | 菜单栏常驻 | 点一下图标即可操作，不占 Dock 栏 |
-| 开机自启 | 可配置 LaunchAgent 自动启动 |
+| 开机自启 | 在设置里勾选即可，随时可关 |
 | 零依赖零网络 | 纯 Swift 编译，本机运行，不收集数据 |
 
 ## 安装
 
-### 方式一：下载现成 App（推荐）
+### 方式一：下载现成安装包（推荐）
 
-1. 到本项目的 **Releases** 页面下载 `EyeRest-1.1.0.zip`
-2. 解压后把 `EyeRest.app` 拖进「应用程序」文件夹
-3. 双击打开，菜单栏出现眼睛图标即安装成功
+1. 到本项目的 **Releases** 页面下载 `EyeRest-1.1.0.pkg`
+2. 双击，一路「继续」，自动装进「应用程序」文件夹
+3. 打开软件，菜单栏出现眼睛图标即安装成功
 
-> 首次打开若提示「无法验证开发者」，到「系统设置 → 隐私与安全性」点「仍要打开」即可。
+> 首次安装/打开若提示「无法验证开发者」，到「系统设置 → 隐私与安全性」点「仍要打开」即可。
+>
+> 也可以下载 `EyeRest-1.1.0.zip`：解压把 `EyeRest.app` 拖进「应用程序」，右键 →「打开」。
 
 ### 方式二：从源码编译
+
 
 需要 macOS 13+ 和 Xcode 命令行工具（`xcode-select --install`）。
 
@@ -80,33 +83,13 @@ cd eyerest
 | 每次休息 | 5–120 秒 | 20 秒 |
 | 每天时段 | 00:00–23:59（开始 = 结束视为全天） | 08:30–20:00 |
 | 提醒周期 | 每天 / 工作日 / 周末 / 自定义 | 每天 |
-| 提示音 | Glass 增强版 / 系统音效 / 自定义文件 | Glass 增强版 |
-| 音量 | 0–100% | 100% |
+| 提示音 | 系统音效 / 自定义文件 | 系统 Glass |
+| 音量 | 0–100% | 50% |
 
 ### 开机自启
 
-```bash
-cat > ~/Library/LaunchAgents/com.eyerest.reminder.plist <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>com.eyerest.reminder</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/usr/bin/open</string>
-    <string>-g</string>
-    <string>-a</string>
-    <string>~/Applications/EyeRest.app</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-PLIST
-launchctl load ~/Library/LaunchAgents/com.eyerest.reminder.plist
-```
+打开「设置…」，勾选「开机自动启动」，登录电脑后就会自动运行；取消勾选即关闭。
+
 
 ## 配置存储
 

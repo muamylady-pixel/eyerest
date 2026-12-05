@@ -890,6 +890,20 @@ final class SettingsWindowController: NSWindowController {
         desc.widthAnchor.constraint(equalToConstant: 420).isActive = true
         stack.addArrangedSubview(desc)
 
+        let mailRow = NSStackView()
+        mailRow.orientation = .horizontal
+        mailRow.spacing = 8
+        let mailLabel = NSTextField(labelWithString: "BUG 反馈 / 使用疑问：")
+        mailLabel.font = NSFont.systemFont(ofSize: 13)
+        mailLabel.textColor = .secondaryLabelColor
+        let mailButton = NSButton(title: "kyan.31@outlook.com", target: self, action: #selector(openMail))
+        mailButton.bezelStyle = .inline
+        mailButton.isBordered = false
+        mailButton.font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        mailRow.addArrangedSubview(mailLabel)
+        mailRow.addArrangedSubview(mailButton)
+        stack.addArrangedSubview(mailRow)
+
         let linkBtn = NSButton(title: "github.com/muamylady-pixel/eyerest", target: self, action: #selector(openGitHub))
         linkBtn.bezelStyle = .rounded
         stack.addArrangedSubview(linkBtn)
@@ -925,12 +939,7 @@ final class SettingsWindowController: NSWindowController {
         desc.widthAnchor.constraint(equalToConstant: 400).isActive = true
         stack.addArrangedSubview(desc)
 
-        let qrRow = NSStackView()
-        qrRow.orientation = .horizontal
-        qrRow.spacing = 26
-        qrRow.addArrangedSubview(qrBlock(name: "alipay", caption: "支付宝"))
-        qrRow.addArrangedSubview(qrBlock(name: "wechat", caption: "微信"))
-        stack.addArrangedSubview(qrRow)
+        stack.addArrangedSubview(qrBlock(name: "combined", caption: "扫一扫 · 支付宝 / 微信", width: 180, height: 344))
 
         let linkBtn = NSButton(title: "爱发电：afdian.com/a/Zkyan", target: self, action: #selector(openAfdian))
         linkBtn.bezelStyle = .rounded
@@ -939,7 +948,7 @@ final class SettingsWindowController: NSWindowController {
         return page
     }
 
-    private func qrBlock(name: String, caption: String) -> NSView {
+    private func qrBlock(name: String, caption: String, width: CGFloat = 176, height: CGFloat = 240) -> NSView {
         let box = NSStackView()
         box.orientation = .vertical
         box.alignment = .centerX
@@ -952,8 +961,8 @@ final class SettingsWindowController: NSWindowController {
         } else {
             iv.image = NSImage(size: NSSize(width: 176, height: 240))
         }
-        iv.widthAnchor.constraint(equalToConstant: 176).isActive = true
-        iv.heightAnchor.constraint(equalToConstant: 240).isActive = true
+        iv.widthAnchor.constraint(equalToConstant: width).isActive = true
+        iv.heightAnchor.constraint(equalToConstant: height).isActive = true
         box.addArrangedSubview(iv)
 
         let label = NSTextField(labelWithString: caption)
@@ -976,6 +985,12 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func openGitHub() {
         if let url = URL(string: "https://github.com/muamylady-pixel/eyerest") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func openMail() {
+        if let url = URL(string: "mailto:kyan.31@outlook.com") {
             NSWorkspace.shared.open(url)
         }
     }
