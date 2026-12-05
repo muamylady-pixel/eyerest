@@ -1,0 +1,29 @@
+#!/bin/bash
+# EyeRest 构建脚本：从源码编译并安装到 ~/Applications/EyeRest.app
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if ! command -v swiftc >/dev/null 2>&1; then
+  echo "未找到 swiftc，请先安装 Xcode 命令行工具：xcode-select --install" >&2
+  exit 1
+fi
+
+APP="$HOME/Applications/EyeRest.app"
+
+echo "==> 准备 app 目录：$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+echo "==> 复制 Info.plist 与资源"
+cp Info.plist "$APP/Contents/Info.plist"
+if [ -f resources/GlassLoud.aiff ]; then
+  cp resources/GlassLoud.aiff "$APP/Contents/Resources/GlassLoud.aiff"
+fi
+
+echo "==> 编译 main.swift"
+swiftc -O -swift-version 5 -o "$APP/Contents/MacOS/EyeRest" main.swift
+
+echo "==> 本地签名（ad-hoc）"
+codesign --force --deep -s - "$APP"
+
+echo "✅ 编译完成：$APP"
+echo "   重启应用：killall EyeRest 2>/dev/null; open -g -a \"$APP\""
