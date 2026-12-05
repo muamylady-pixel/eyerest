@@ -46,7 +46,7 @@
 需要 macOS 13+ 和 Xcode 命令行工具（`xcode-select --install`）。
 
 ```bash
-git clone https://github.com/kyan-31/eyerest.git
+git clone https://github.com/muamylady-pixel/eyerest.git
 cd eyerest
 ./build.sh          # 编译并安装到 ~/Applications/EyeRest.app
 ```
@@ -144,9 +144,12 @@ EyeRest 不联网、不上传、不收集任何数据。所有计时、配置、
 
 ## 赞助
 
-如果 EyeRest 帮到了你，欢迎请作者喝杯咖啡：
+如果 EyeRest 帮到了你，欢迎**按次**请作者喝杯咖啡——一次性的，不用订阅、不按月扣钱，随意就好：
 
-- GitHub Sponsors：待补
-- 微信 / 支付宝赞赏码：待补
+- 爱发电：[afdian.com/a/Zkyan](https://afdian.com/a/Zkyan)
+- 支付宝 / 微信：扫下面的码
 
-（打赏方式开通后会在这里更新。）
+| 支付宝 | 微信 |
+| --- | --- |
+| ![](assets/alipay.jpg) | ![](assets/wechat.jpg) |
+
