@@ -31,6 +31,15 @@
 | 开机自启 | 在设置里勾选即可，随时可关 |
 | 零依赖零网络 | 纯 Swift 编译，本机运行，不收集数据 |
 
+## Windows 版
+
+Windows 版源码在 [`windows/`](windows/)，用 Python + tkinter + pystray 实现，功能与 macOS 版对齐（托盘、定时提醒、休息倒计时、提示音与音量、开机启动、收款码打赏）。
+
+安装包由 GitHub Actions 在云端自动构建（`windows-latest` + PyInstaller + Inno Setup）：
+
+1. Push 到 main 分支后，[Actions → Build Windows](https://github.com/muamylady-pixel/eyerest/actions/workflows/build-windows.yml) 自动产包；
+2. 在 Actions 运行页下载 `EyeRest-Windows` 构建产物里的 `EyeRest-Setup-1.1.1.exe`，双击安装。
+
 ## 安装
 
 ### 方式一：下载现成安装包（推荐）
