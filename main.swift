@@ -16,6 +16,7 @@
 // 调试：open -a ~/Applications/EyeRest.app --args --demo  → 启动 2 秒后弹一次
 
 import Cocoa
+import ServiceManagement
 
 // MARK: - 常量
 
@@ -58,8 +59,13 @@ func makeSound() -> NSSound? {
 // 写日志（路径改成相对家目录，方便开源）
 func appLog(_ message: String) {
     let line = "\(Date()) \(message)\n"
-    let path = NSHomeDirectory() + "/.dsh/logs/eyerest-app.log"
+    // 日志统一写 ~/Library/Logs/EyeRest/，普通用户也有这个目录（不依赖开发环境的 .dsh）
+    let dir = NSHomeDirectory() + "/Library/Logs/EyeRest"
+    let path = dir + "/EyeRest.log"
     let fm = FileManager.default
+    if !fm.fileExists(atPath: dir) {
+        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    }
     if !fm.fileExists(atPath: path) {
         fm.createFile(atPath: path, contents: nil)
     }
@@ -891,7 +897,7 @@ final class SettingsWindowController: NSWindowController {
         version.textColor = .secondaryLabelColor
         stack.addArrangedSubview(version)
 
-        let desc = NSTextField(wrappingLabelWithString: "每 20 分钟提醒你休息 20 秒，守住 20-20-20 护眼法则。\n不联网 · 不收集任何数据 · MIT 开源")
+        let desc = NSTextField(wrappingLabelWithString: "每 \(Settings.intervalMinutes) 分钟提醒你休息 \(Settings.restSeconds) 秒，守住 20-20-20 护眼法则。\n不联网 · 不收集任何数据 · MIT 开源")
         desc.alignment = .center
         desc.font = .systemFont(ofSize: 13)
         desc.widthAnchor.constraint(equalToConstant: 420).isActive = true
@@ -925,28 +931,40 @@ final class SettingsWindowController: NSWindowController {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .centerX
-        stack.spacing = 10
+        stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: page.centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: page.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 20),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -20)
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -16)
         ])
 
         let title = NSTextField(labelWithString: "如果 EyeRest 帮到了你")
         title.font = .systemFont(ofSize: 18, weight: .semibold)
         stack.addArrangedSubview(title)
 
-        let desc = NSTextField(wrappingLabelWithString: "欢迎按次请我喝杯咖啡——一次性的，不用订阅。\n扫下面的码，或者点爱发电都行，随意就好。")
+        let desc = NSTextField(wrappingLabelWithString: "欢迎请我喝杯咖啡，金额随意。")
         desc.alignment = .center
         desc.font = .systemFont(ofSize: 12)
         desc.textColor = .secondaryLabelColor
         desc.widthAnchor.constraint(equalToConstant: 400).isActive = true
         stack.addArrangedSubview(desc)
 
-        stack.addArrangedSubview(qrBlock(name: "combined", caption: "扫一扫 · 支付宝 / 微信", width: 180, height: 344))
+        // 左右两张收款码，各 250，扫不清可点开大图
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.alignment = .top
+        row.spacing = 18
+        row.addArrangedSubview(qrCell(imageName: "qr-alipay", caption: "支付宝", size: 250))
+        row.addArrangedSubview(qrCell(imageName: "qr-wechat", caption: "微信", size: 250))
+        stack.addArrangedSubview(row)
+
+        let tip = NSTextField(labelWithString: "点一下二维码可打开大图放大扫")
+        tip.font = .systemFont(ofSize: 11)
+        tip.textColor = .tertiaryLabelColor
+        stack.addArrangedSubview(tip)
 
         let linkBtn = NSButton(title: "爱发电：afdian.com/a/Zkyan", target: self, action: #selector(openAfdian))
         linkBtn.bezelStyle = .rounded
@@ -955,31 +973,48 @@ final class SettingsWindowController: NSWindowController {
         return page
     }
 
-    private func qrBlock(name: String, caption: String, width: CGFloat = 176, height: CGFloat = 240) -> NSView {
-        let box = NSStackView()
-        box.orientation = .vertical
-        box.alignment = .centerX
-        box.spacing = 6
+    /// 单张收款码：图片按钮（点击打开大图）+ 下方平台名
+    private func qrCell(imageName: String, caption: String, size: CGFloat) -> NSView {
+        let cell = NSStackView()
+        cell.orientation = .vertical
+        cell.alignment = .centerX
+        cell.spacing = 8
 
-        let iv = NSImageView()
-        iv.imageScaling = .scaleProportionallyUpOrDown
-        if let img = bundleImage(name) {
-            iv.image = img
+        let button = NSButton(image: NSImage(size: NSSize(width: size, height: size)), target: self, action: #selector(openQRImage(_:)))
+        button.isBordered = false
+        button.imageScaling = .scaleProportionallyUpOrDown
+        button.identifier = NSUserInterfaceItemIdentifier(imageName)
+        button.toolTip = "点击打开\(caption)收款码大图"
+        button.widthAnchor.constraint(equalToConstant: size).isActive = true
+        button.heightAnchor.constraint(equalToConstant: size).isActive = true
+        if let img = bundleImage(imageName) {
+            button.image = img
         } else {
-            iv.image = NSImage(size: NSSize(width: 176, height: 240))
+            appLog("支持页：缺少 \(imageName) 图片")
         }
-        iv.widthAnchor.constraint(equalToConstant: width).isActive = true
-        iv.heightAnchor.constraint(equalToConstant: height).isActive = true
-        box.addArrangedSubview(iv)
+        cell.addArrangedSubview(button)
 
         let label = NSTextField(labelWithString: caption)
-        label.font = .systemFont(ofSize: 12)
+        label.font = .systemFont(ofSize: 22, weight: .medium)
         label.alignment = .center
-        box.addArrangedSubview(label)
-        return box
+        cell.addArrangedSubview(label)
+        return cell
+    }
+
+    /// 点二维码 → 用「预览」打开大图
+    @objc private func openQRImage(_ sender: NSButton) {
+        guard let name = sender.identifier?.rawValue else { return }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png") else {
+            appLog("二维码大图未找到：\(name)")
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
     private func bundleImage(_ name: String) -> NSImage? {
+        if let p = Bundle.main.path(forResource: name, ofType: "png") {
+            return NSImage(contentsOfFile: p)
+        }
         if let p = Bundle.main.path(forResource: name, ofType: "jpg") {
             return NSImage(contentsOfFile: p)
         }
@@ -1084,40 +1119,52 @@ final class SettingsWindowController: NSWindowController {
     }
 
     private func autoStartEnabled() -> Bool {
-        FileManager.default.fileExists(atPath: autoStartPlist)
+        if #available(macOS 13.0, *) {
+            if SMAppService.mainApp.status == .enabled { return true }
+        }
+        return FileManager.default.fileExists(atPath: autoStartPlist)
     }
 
+    /// 开机自动启动：macOS 13+ 使用 ServiceManagement 注册为登录项
+    /// （会出现在「系统设置 → 登录项与扩展」）；失败时回退到 System Events 传统登录项。
     private func setAutoStart(_ on: Bool) {
-        let path = autoStartPlist
-        if on {
-            let exe = Bundle.main.executablePath ?? CommandLine.arguments[0]
-            let plist = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0">
-            <dict>
-              <key>Label</key>
-              <string>com.eyerest.reminder</string>
-              <key>ProgramArguments</key>
-              <array>
-                <string>\(exe)</string>
-              </array>
-              <key>RunAtLoad</key>
-              <true/>
-            </dict>
-            </plist>
-            """
-            let dir = NSHomeDirectory() + "/Library/LaunchAgents"
-            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        // 先清掉旧版 LaunchAgent，避免和登录项重复启动
+        try? FileManager.default.removeItem(atPath: autoStartPlist)
+
+        if #available(macOS 13.0, *) {
             do {
-                try plist.write(toFile: path, atomically: true, encoding: .utf8)
-                appLog("已开启开机自动启动")
+                if on {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+                appLog(on ? "已开启开机自动启动（登录项）" : "已关闭开机自动启动（登录项）")
+                return
             } catch {
-                appLog("写入开机启动失败：\(error)")
+                appLog("登录项设置失败：\(error.localizedDescription)，改用传统方式")
             }
-        } else {
-            try? FileManager.default.removeItem(atPath: path)
-            appLog("已关闭开机自动启动")
+        }
+        // 传统方式：System Events 登录项（同样出现在登录项列表）
+        let script = on
+            ? "make login item at end with properties {path:\"/Applications/EyeRest.app\", name:\"EyeRest\", hidden:false}"
+            : "delete login item \"EyeRest\""
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", "tell application \"System Events\" to \(script)"]
+        let pipe = Pipe()
+        p.standardError = pipe
+        do {
+            try p.run()
+            p.waitUntilExit()
+            let errData = pipe.fileHandleForReading.readDataToEndOfFile()
+            let err = String(data: errData, encoding: .utf8) ?? ""
+            if p.terminationStatus == 0 {
+                appLog(on ? "已开启开机自动启动（系统登录项）" : "已关闭开机自动启动（系统登录项）")
+            } else {
+                appLog("开关机自启失败：\(err)")
+            }
+        } catch {
+            appLog("开机自启执行失败：\(error)")
         }
     }
 

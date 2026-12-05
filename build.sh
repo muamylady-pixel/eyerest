@@ -15,12 +15,14 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "==> 复制 Info.plist 与资源"
 cp Info.plist "$APP/Contents/Info.plist"
+chmod 644 "$APP/Contents/Info.plist"   # pkg 安装后是 root 属主，权限必须是 644 否则 Finder 读不到图标
 if [ -f assets/EyeRest.icns ]; then
   rm -f "$APP/Contents/Resources/EyeRest.icns"
   cp assets/EyeRest.icns "$APP/Contents/Resources/"
 fi
 rm -f "$APP/Contents/Resources/GlassLoud.aiff"   # 1.2 起移除增强版音效
-for f in assets/*.jpg; do
+# 收款码图片（左右两张独立大图）
+for f in assets/qr-*.png; do
   [ -f "$f" ] && { rm -f "$APP/Contents/Resources/$(basename "$f")"; cp "$f" "$APP/Contents/Resources/"; }
 done
 
