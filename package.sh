@@ -16,4 +16,10 @@ rm -rf "$DIST"
 mkdir -p "$DIST"
 cp -R "$APP" "$DIST/EyeRest.app"
 ditto -c -k --sequesterRsrc --keepParent "$DIST/EyeRest.app" "$DIST/EyeRest-$VERSION.zip"
+PKGROOT=$(mktemp -d)
+mkdir -p "$PKGROOT/Applications"
+cp -R "$APP" "$PKGROOT/Applications/"
+pkgbuild --root "$PKGROOT" --identifier com.eyerest.reminder --version "$VERSION" --install-location / "$DIST/EyeRest-$VERSION.pkg" >/dev/null
+rm -rf "$PKGROOT"
 echo "✅ 已生成：$DIST/EyeRest-$VERSION.zip"
+echo "✅ 已生成：$DIST/EyeRest-$VERSION.pkg"
