@@ -186,6 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 self?.openSettings()
+                let args = CommandLine.arguments
+                if let i = args.firstIndex(of: "--tab"), i + 1 < args.count, let n = Int(args[i + 1]) {
+                    self?.settingsWindow?.selectTab(n)
+                }
             }
         }
     }
@@ -531,14 +535,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 动作
 
     @objc private func showAbout() {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "EyeRest 护眼提醒",
-            .applicationVersion: version,
-            .version: "",
-            .credits: NSAttributedString(string: "每 20 分钟提醒你休息 20 秒，守住 20-20-20 护眼法则。\n不联网 · 不收集数据 · MIT 开源")
-        ])
-        NSApp.activate(ignoringOtherApps: true)
+        openSettings()
+        settingsWindow?.selectTab(1)
     }
 
     @objc private func openSettings() {
@@ -638,10 +636,10 @@ final class SettingsWindowController: NSWindowController {
     private var customItemTitle: String = "自定义音频文件…"
 
     init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 360),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 540),
                          styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
-        w.title = "护眼提醒 · 设置"
+        w.title = "EyeRest 护眼提醒"
         w.isReleasedWhenClosed = false
         super.init(window: w)
         buildUI()
@@ -687,19 +685,59 @@ final class SettingsWindowController: NSWindowController {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 
+    private var tabView: NSTabView!
+
     private func buildUI() {
         guard let content = window?.contentView else { return }
+        let tv = NSTabView()
+        tv.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(tv)
+        NSLayoutConstraint.activate([
+            tv.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
+            tv.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
+            tv.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            tv.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -8)
+        ])
+        tabView = tv
+
+        let settingsPage = NSTabViewItem(identifier: "settings")
+        settingsPage.label = "提醒设置"
+        settingsPage.view = buildSettingsPage()
+        tv.addTabViewItem(settingsPage)
+
+        let aboutPage = NSTabViewItem(identifier: "about")
+        aboutPage.label = "关于"
+        aboutPage.view = buildAboutPage()
+        tv.addTabViewItem(aboutPage)
+
+        let supportPage = NSTabViewItem(identifier: "support")
+        supportPage.label = "支持作者"
+        supportPage.view = buildSupportPage()
+        tv.addTabViewItem(supportPage)
+
+        window?.center()
+    }
+
+    /// 切到指定标签页（0 设置 / 1 关于 / 2 支持作者）
+    func selectTab(_ index: Int) {
+        tabView?.selectTabViewItem(at: index)
+    }
+
+    // MARK: 页面一：提醒设置
+
+    private func buildSettingsPage() -> NSView {
+        let page = NSView()
 
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
+        page.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 18)
+            stack.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 18),
+            stack.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -18),
+            stack.topAnchor.constraint(equalTo: page.topAnchor, constant: 16)
         ])
 
         // 1) 提醒间隔
@@ -817,12 +855,135 @@ final class SettingsWindowController: NSWindowController {
 
         // 按当前周期同步可选状态
         syncPeriodSelection()
+        return page
+    }
 
-        // 窗口高度随内容自适应（避免底部大片空白）
-        content.layoutSubtreeIfNeeded()
-        let fit = stack.fittingSize
-        window?.setContentSize(NSSize(width: 500, height: max(360, fit.height + 40)))
-        window?.center()
+    // MARK: 页面二：关于
+
+    private func buildAboutPage() -> NSView {
+        let page = NSView()
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        page.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: page.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -24)
+        ])
+
+        let title = NSTextField(labelWithString: "EyeRest 护眼提醒")
+        title.font = .systemFont(ofSize: 22, weight: .semibold)
+        stack.addArrangedSubview(title)
+
+        let version = NSTextField(labelWithString: "版本 \(appVersion())")
+        version.font = .systemFont(ofSize: 12)
+        version.textColor = .secondaryLabelColor
+        stack.addArrangedSubview(version)
+
+        let desc = NSTextField(wrappingLabelWithString: "每 20 分钟提醒你休息 20 秒，守住 20-20-20 护眼法则。\n不联网 · 不收集任何数据 · MIT 开源")
+        desc.alignment = .center
+        desc.font = .systemFont(ofSize: 13)
+        desc.widthAnchor.constraint(equalToConstant: 420).isActive = true
+        stack.addArrangedSubview(desc)
+
+        let linkBtn = NSButton(title: "github.com/muamylady-pixel/eyerest", target: self, action: #selector(openGitHub))
+        linkBtn.bezelStyle = .rounded
+        stack.addArrangedSubview(linkBtn)
+
+        return page
+    }
+
+    // MARK: 页面三：支持作者
+
+    private func buildSupportPage() -> NSView {
+        let page = NSView()
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        page.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: page.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -20)
+        ])
+
+        let title = NSTextField(labelWithString: "如果 EyeRest 帮到了你")
+        title.font = .systemFont(ofSize: 18, weight: .semibold)
+        stack.addArrangedSubview(title)
+
+        let desc = NSTextField(wrappingLabelWithString: "欢迎按次请我喝杯咖啡——一次性的，不用订阅。\n扫下面的码，或者点爱发电都行，随意就好。")
+        desc.alignment = .center
+        desc.font = .systemFont(ofSize: 12)
+        desc.textColor = .secondaryLabelColor
+        desc.widthAnchor.constraint(equalToConstant: 400).isActive = true
+        stack.addArrangedSubview(desc)
+
+        let qrRow = NSStackView()
+        qrRow.orientation = .horizontal
+        qrRow.spacing = 26
+        qrRow.addArrangedSubview(qrBlock(name: "alipay", caption: "支付宝"))
+        qrRow.addArrangedSubview(qrBlock(name: "wechat", caption: "微信"))
+        stack.addArrangedSubview(qrRow)
+
+        let linkBtn = NSButton(title: "爱发电：afdian.com/a/Zkyan", target: self, action: #selector(openAfdian))
+        linkBtn.bezelStyle = .rounded
+        stack.addArrangedSubview(linkBtn)
+
+        return page
+    }
+
+    private func qrBlock(name: String, caption: String) -> NSView {
+        let box = NSStackView()
+        box.orientation = .vertical
+        box.alignment = .centerX
+        box.spacing = 6
+
+        let iv = NSImageView()
+        iv.imageScaling = .scaleProportionallyUpOrDown
+        if let img = bundleImage(name) {
+            iv.image = img
+        } else {
+            iv.image = NSImage(size: NSSize(width: 176, height: 240))
+        }
+        iv.widthAnchor.constraint(equalToConstant: 176).isActive = true
+        iv.heightAnchor.constraint(equalToConstant: 240).isActive = true
+        box.addArrangedSubview(iv)
+
+        let label = NSTextField(labelWithString: caption)
+        label.font = .systemFont(ofSize: 12)
+        label.alignment = .center
+        box.addArrangedSubview(label)
+        return box
+    }
+
+    private func bundleImage(_ name: String) -> NSImage? {
+        if let p = Bundle.main.path(forResource: name, ofType: "jpg") {
+            return NSImage(contentsOfFile: p)
+        }
+        return nil
+    }
+
+    private func appVersion() -> String {
+        return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
+    }
+
+    @objc private func openGitHub() {
+        if let url = URL(string: "https://github.com/muamylady-pixel/eyerest") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func openAfdian() {
+        if let url = URL(string: "https://afdian.com/a/Zkyan") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func rebuildSoundPopup() {

@@ -18,6 +18,9 @@ cp Info.plist "$APP/Contents/Info.plist"
 if [ -f resources/GlassLoud.aiff ]; then
   cp resources/GlassLoud.aiff "$APP/Contents/Resources/GlassLoud.aiff"
 fi
+for f in assets/*.jpg; do
+  [ -f "$f" ] && { rm -f "$APP/Contents/Resources/$(basename "$f")"; cp "$f" "$APP/Contents/Resources/"; }
+done
 
 echo "==> 编译 main.swift"
 swiftc -O -swift-version 5 -o "$APP/Contents/MacOS/EyeRest" main.swift
