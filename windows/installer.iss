@@ -27,7 +27,7 @@ CloseApplications=yes
 Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "dist\EyeRest.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\EyeRest.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\EyeRest 护眼提醒"; Filename: "{app}\EyeRest.exe"
